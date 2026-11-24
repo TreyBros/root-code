@@ -12,7 +12,7 @@ from .modes import PLAN_NOTE, set_mode
 from .providers import chat, compact_at, think_level
 from .settings import HOME_DIR, LOG_PATH, state
 from .tools import run_tool, specs, title
-from .ui import ACCENT, BLUE, BOLD, DIM, RESET, VERBS, Markdown, ask, human, spinner
+from .ui import ACCENT, BLUE, BOLD, DIM, RESET, VERBS, YELLOW, Markdown, ask, human, spinner
 
 PROJECT_NOTES = ("ROOT.md", "AGENTS.md", "CLAUDE.md")     # first one found wins
 
@@ -181,10 +181,24 @@ def approve_plan(messages):
     return False
 
 
+def stopped():
+    """Say how the turn ended early. The conversation is kept, so the next prompt carries on from here."""
+    spinner.stop()
+    state.working, state.resumable = None, True
+    if state.stop == "pause":
+        print(f"\n  {YELLOW}⏸ Paused{RESET} {DIM}· add more context, or press Enter to carry on{RESET}")
+    else:
+        print(f"\n{DIM}  ⎿ {'Stopped' if state.stop == 'kill' else 'Interrupted'} · tell Root what to do instead,"
+              f" or press Enter to carry on{RESET}")
+
+
 def run_turn(messages):
     """Call the model until it answers without asking for a tool."""
     t0, verb, nudges = time.time(), random.choice(VERBS), 0
     while True:
+        if state.stop:                  # esc was pressed while the last tool ran
+            return stopped()
+        state.working = "model"
         reply = call_model(messages, verb, t0)
         if reply.stop == "length":
             # The reply was cut off, so any tool call in it may be incomplete. Drop the calls and nudge.
@@ -213,23 +227,33 @@ def run_turn(messages):
             if state.mode == "plan" and reply.text.strip() and approve_plan(messages):
                 continue
             break
-        answered = set()
+        answered, cut = set(), None
+        state.working = "tool"
         try:
             for call in reply.calls:
+                if state.stop:          # paused: leave the rest for after the user's next message
+                    break
+                cut = call["id"]
                 result = run_tool(call["name"], call["arguments"], t0)
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
                 answered.add(call["id"])
+                cut = None
         except KeyboardInterrupt:
             spinner.stop()
-        for call in reply.calls:        # every tool call must get a result, even after Ctrl+C
+        else:
+            cut = None
+        for call in reply.calls:        # every tool call must get a result, even after an interrupt
             if call["id"] not in answered:
-                messages.append({"role": "tool", "tool_call_id": call["id"],
-                                 "content": "Interrupted by the user before this ran."})
+                messages.append({"role": "tool", "tool_call_id": call["id"], "content":
+                                 "Stopped by the user while this was running." if call["id"] == cut
+                                 else "The user paused before this ran."
+                                 if state.stop == "pause" else "Interrupted by the user before this ran."})
         if len(answered) < len(reply.calls):
-            print(f"\n{DIM}  ⎿ Interrupted · tell Root what to do instead{RESET}")
-            return
+            return stopped()
         if state.usage > compact_at():
+            state.working = "model"
             compact(messages, t0)
+    state.working = None
     secs = time.time() - t0
     took = f"{secs:.0f}s" if secs < 60 else f"{int(secs // 60)}m {int(secs % 60)}s"
     print(f"\n{ACCENT}✻{RESET} {DIM}Worked for {took} · {human(state.usage)} tokens in context{RESET}")

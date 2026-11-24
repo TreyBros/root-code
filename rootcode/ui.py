@@ -94,7 +94,7 @@ class Spinner:
             extra = f" · reading {human(self.reading)} tokens"
         else:
             extra = ""
-        hint = f"({int(time.time() - self.t0)}s{extra}" + ("" if self.preview else " · ctrl+c to interrupt") + ")"
+        hint = f"({int(time.time() - self.t0)}s{extra}" + ("" if self.preview else " · esc to pause") + ")"
         line = f"{ACCENT}{self.FRAMES[i % len(self.FRAMES)]}{RESET} {label}{ACCENT}…{RESET} {DIM}{hint}{RESET}"
         room = width() - len(self.label) - len(hint) - 7
         if room < 0:

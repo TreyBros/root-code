@@ -29,6 +29,9 @@ class State:
         self.usage = 0                  # tokens in context after the last model call
         self.todos = []                 # the model's plan, from the todo tool
         self.keys = None                # the key listener that runs while the model works
+        self.working = None             # "model" or "tool" while a turn runs, else None
+        self.stop = None                # "pause" after esc, "kill" after esc esc
+        self.resumable = False          # the last turn was stopped: Enter on an empty line carries on
 
 
 state = State()

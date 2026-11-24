@@ -4,7 +4,7 @@ import os
 import sys
 
 from . import commands, providers
-from .agent import run_turn, trim_log
+from .agent import run_turn, stopped, trim_log
 from .connect import choose_model
 from .editor import Keys, Prompt
 from .modes import PLAN_NOTE
@@ -35,12 +35,12 @@ def first_run(task):
 def turn(messages, prompt):
     """Send one prompt and let the model work until it's done or interrupted."""
     messages.append({"role": "user", "content": (PLAN_NOTE if state.mode == "plan" else "") + prompt})
+    state.stop, state.working, state.resumable = None, "model", False
     state.keys.start()
     try:
         run_turn(messages)
-    except KeyboardInterrupt:           # interrupted while the model was writing
-        spinner.stop()
-        print(f"\n{DIM}  ⎿ Interrupted · tell Root what to do instead{RESET}")
+    except KeyboardInterrupt:           # esc or ctrl+c while the model was writing
+        stopped()
     except ApiError as e:               # retries are exhausted or the request is invalid
         spinner.stop()
         print(f"\n  {RED}✗ {why(e)}{RESET}")
@@ -48,7 +48,9 @@ def turn(messages, prompt):
         spinner.stop()
         print(f"\n  {RED}✗ Unexpected reply from {state.provider}: {e}{RESET}")
     finally:
+        state.working = None            # first, so a late esc can't interrupt what comes next
         state.keys.stop()
+        state.stop, spinner.flash = None, ("", "", 0.0)
 
 
 def main():
@@ -88,6 +90,8 @@ def main():
                 except (EOFError, KeyboardInterrupt):
                     print()
                     return
+            if not prompt and state.resumable:  # Enter after a pause or stop: carry on
+                prompt = "Carry on where you left off."
             if not prompt:
                 continue
             if prompt.startswith("/"):

@@ -7,6 +7,7 @@ shift+tab change the mode in place.
 
 import json
 import os
+import signal
 import sys
 import threading
 import time
@@ -15,7 +16,7 @@ from .commands import COMMANDS
 from .modes import LOOK, next_mode, set_mode
 from .screen import rule_text
 from .settings import HISTORY_PATH, HOME_DIR, state
-from .ui import ACCENT, BOLD, DIM, GREY, RESET, TTY, spinner, width
+from .ui import ACCENT, BOLD, DIM, GREY, RESET, TTY, YELLOW, spinner, width
 
 try:
     import select
@@ -290,11 +291,16 @@ class Prompt:
 
 
 class Keys:
-    """While the model works: shift+tab switches modes right away, and anything else typed is kept for
-    the next prompt instead of being echoed over the output. ctrl+c still interrupts."""
+    """While the model works: shift+tab switches modes right away, esc pauses, esc again stops, and
+    anything else typed is kept for the next prompt instead of being echoed over the output.
+
+    esc while the model is writing stops it at once (nothing is running, so nothing is lost). esc while
+    a command runs lets it finish, then pauses; esc again kills it. Either way Root waits at the prompt
+    with the conversation intact, so what you type next is extra context. ctrl+c still interrupts."""
 
     def __init__(self, prompt):
         self.prompt, self.on, self.thread, self.saved, self.typed = prompt, False, None, None, ""
+        self.signalled = False
 
     def start(self):
         if self.on or not interactive():
@@ -304,7 +310,7 @@ class Keys:
         quiet = termios.tcgetattr(fd)
         quiet[3] &= ~(termios.ICANON | termios.ECHO)    # one key at a time, no echo; ctrl+c still signals
         termios.tcsetattr(fd, termios.TCSANOW, quiet)
-        self.on = True
+        self.on, self.signalled = True, False
         self.thread = threading.Thread(target=self.listen, args=(fd,), daemon=True)
         self.thread.start()
 
@@ -313,7 +319,9 @@ class Keys:
             if not select.select([fd], [], [], 0.1)[0] or not self.on:
                 continue
             key = self.prompt.key(fd)
-            if key == "esc [Z":
+            if key == "esc":
+                self.escape()
+            elif key == "esc [Z":
                 set_mode(next_mode(), quiet=True)
                 colour, label, about = LOOK[state.mode]
                 spinner.flash = (f"→ {label} · {about}", colour, time.time() + 4)
@@ -323,6 +331,17 @@ class Keys:
                 self.typed = self.typed[:-1]
             elif isinstance(key, str) and len(key) == 1 and key >= " ":
                 self.typed += key
+
+    def escape(self):
+        if self.signalled or not state.working:
+            return
+        if state.stop is None and state.working == "tool":
+            state.stop = "pause"
+            spinner.flash = ("⏸ pausing after this step · esc again to stop it now", YELLOW, time.time() + 3600)
+            return
+        state.stop = "kill" if state.stop else "pause"
+        self.signalled = True           # the main thread is blocked in a read or a wait: interrupt it
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGINT)
 
     def stop(self):
         if not self.on:

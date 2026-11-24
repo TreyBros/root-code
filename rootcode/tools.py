@@ -16,6 +16,7 @@ import glob as globlib
 import json
 import os
 import re
+import signal
 import subprocess
 
 from .modes import read_only, set_mode
@@ -80,15 +81,35 @@ def clip(text):
        "timeout": {"type": "integer", "description": "Seconds before the command is killed. Default 120."}},
       ["command"], asks=True)
 def tool_bash(command, timeout=120):
-    try:
-        done = subprocess.run(command, shell=True, capture_output=True, text=True,
-                              errors="replace", timeout=timeout, stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired as e:
-        partial = e.stdout or b""
-        partial = partial.decode(errors="replace") if isinstance(partial, bytes) else partial
-        return f"{partial}\n[killed after {timeout}s; run long jobs in the background or raise the timeout]"
-    output = (done.stdout or "") + (done.stderr or "")
-    return f"{output.rstrip()}\n[exit code {done.returncode}]"
+    # Its own process group, so stopping it (timeout, or esc esc) also stops anything it started.
+    with subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                          errors="replace", stdin=subprocess.DEVNULL, start_new_session=True) as proc:
+        try:
+            output = proc.communicate(timeout=timeout)[0]
+        except subprocess.TimeoutExpired:
+            kill(proc)
+            output = proc.communicate()[0]
+            return f"{output or ''}\n[killed after {timeout}s; run long jobs in the background or raise the timeout]"
+        except KeyboardInterrupt:
+            kill(proc)
+            raise
+    return f"{(output or '').rstrip()}\n[exit code {proc.returncode}]"
+
+
+def kill(proc):
+    """Stop a command and everything it started: politely, then for sure."""
+    for sig in (signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)):
+        try:
+            if hasattr(os, "killpg"):
+                os.killpg(proc.pid, sig)
+            else:
+                proc.kill()
+            proc.wait(timeout=2)
+            return
+        except (ProcessLookupError, PermissionError):
+            return
+        except subprocess.TimeoutExpired:
+            continue
 
 
 @tool("read", "Read", "Read a text file with line numbers. Use offset and limit for large files.",

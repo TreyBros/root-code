@@ -139,6 +139,8 @@ Type <kbd>/</kbd> to open the command menu. It narrows as you type and suggests 
 | <kbd>Option</kbd>+<kbd>←</kbd>/<kbd>→</kbd> | Jump a word |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> <kbd>E</kbd> <kbd>U</kbd> <kbd>K</kbd> <kbd>W</kbd> | The usual line editing |
 | `\` then <kbd>Enter</kbd> | New line (pasting several lines also works) |
+| <kbd>Esc</kbd> | Pause while Root works: the model stops at once, and a running command finishes first. Type more context, or press <kbd>Enter</kbd> to carry on |
+| <kbd>Esc</kbd> <kbd>Esc</kbd> | Stop now, killing a running command and anything it started |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> | Stop the model, or clear the line; twice on an empty line quits |
 
 ## Skills and custom commands

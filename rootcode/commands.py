@@ -82,7 +82,7 @@ def show_help(ctx, arg):
     pad = max(10, max(len(c.name) for c in shown))
     for c in shown:
         print(f"  {ACCENT}{c.name:<{pad}}{RESET} {DIM}{c.about}{RESET}")
-    print(f"  {DIM}shift+tab switches modes, even while Root works · ctrl+c interrupts · ctrl+d quits{RESET}")
+    print(f"  {DIM}shift+tab switches modes, even while Root works · esc pauses · esc esc stops · ctrl+d quits{RESET}")
 
 
 @command("/model", "switch provider, API key or model")
