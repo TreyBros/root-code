@@ -230,8 +230,9 @@ context. You can ask for one in plain words: *"use a subagent to map the auth mo
 Four rules keep this honest:
 
 - **A worker never asks.** In approve and plan mode a subagent can only read, so there is nothing to ask
-  about; `/auto` is what lets workers change files. The verifier may always run commands, because running
-  the tests is the point of it.
+  about; `/auto` is what lets workers change files. Root says which one you're in before it splits, tells
+  the split to plan reading and checks only, and doesn't pay for a fix round a read-only worker can't
+  carry out. The verifier may always run commands, because running the tests is the point of it.
 - **No nesting.** Subagents don't get the `task` tool, so they can't spawn agents of their own.
 - **One folder, so one collision check.** Workers share your working directory. Briefs give each its own
   files, and when two workers do change the same file Root says so instead of pretending it didn't happen.

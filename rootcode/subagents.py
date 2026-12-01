@@ -318,6 +318,10 @@ def plan_task(task, limit=MAX_WORKERS):
     ticker = Ticker()
     system = (f"You are the coordinator of a team of coding agents in {tidy_path(os.getcwd())}. "
               "You split work and judge it; you do not do it yourself.")
+    if not writable():             # the split has to fit the tools the workers actually get
+        system += (" Every worker is read-only here: it can read files and run commands that only look, but "
+                   "it cannot create or change one. Split the job into reading, analysis and checks, and put "
+                   "no file to create or edit in any brief.")
     messages = [{"role": "user", "content": PLAN.replace("{n}", str(limit)) + task}]
     found = _json(_call(messages, system, None, ticker, tag="swarm-plan").text)
     if found is None:               # one retry: a fence or a stray sentence around the JSON is a common slip
@@ -425,13 +429,15 @@ def _files(reports):
 def run_team(task, limit=MAX_WORKERS):
     """Split the job, run the workers in parallel, verify, hand problems back to their owner, and return a
     prompt for the main conversation: the board, for the coordinator to report on."""
-    started = time.time()
+    started, write = time.time(), writable()
+    if not write:                  # before the split, not after: this changes what a sane split even is
+        say(f"    {state.mode} mode: the workers can only read, so the split is analysis and checks. "
+            "/auto lets them change files.", YELLOW)
     spinner.start("Splitting the work", started)
     try:
         goal, workers, verify = plan_task(task, limit)
     finally:
         spinner.stop()
-    write = writable()
     if not workers:
         goal = goal or task
         workers = [{"name": "solo", "owns": "", "brief": task}]
@@ -441,8 +447,6 @@ def run_team(task, limit=MAX_WORKERS):
         say(f"    @{w['name']}{' · ' + w['owns'] if w['owns'] else ''}", DIM)
     if write:
         say(f"    {len(workers)} agents use quota about {len(workers)}× faster than one conversation.", DIM)
-    else:
-        say("    approve mode: workers read but can't change files. /auto lets them write.", DIM)
     board, cancel = Board(), threading.Event()
     for w in workers:
         board.post(w["name"], "brief", w["brief"])
@@ -475,8 +479,11 @@ def run_team(task, limit=MAX_WORKERS):
             if verifier.ok:
                 say(f"    @verifier · {'ok, the work checks out' if ok else verdict[:max(width() - 20, 40)]}",
                     GREEN if ok else YELLOW)
-                if not ok and fixers:
+                if not ok and fixers and write:
                     _fix_round(workers, fixers, verdict, board, write, cancel, started)
+                elif not ok and fixers:      # a read-only worker can't act on a fix, so don't pay for the lap
+                    say("    Nothing sent back: those workers are read-only here, so they can't fix it. "
+                        "/auto lets them change files.", YELLOW)
                 elif not ok:
                     say("    It named no worker, so nothing was sent back. Its notes are on the board.", DIM)
         except KeyboardInterrupt:

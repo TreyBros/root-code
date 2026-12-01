@@ -158,6 +158,19 @@ class Splitting(RootTest):
         _, found, _ = subagents.plan_task("t")
         self.assertEqual([w["name"] for w in found], ["same-name", "same-name-2"])
 
+    def test_the_split_is_told_which_tools_the_workers_really_get(self):
+        server = self.use_server()
+        state.mode = "approve"
+        server.add(200, openai_stream(json.dumps(PLAN)))
+        subagents.plan_task("add a parser")
+        system = server.requests[0]["body"]["messages"][0]["content"]
+        self.assertIn("Every worker is read-only here", system)
+        server = self.use_server()
+        state.mode = "auto"
+        server.add(200, openai_stream(json.dumps(PLAN)))
+        subagents.plan_task("add a parser")
+        self.assertNotIn("read-only", server.requests[0]["body"]["messages"][0]["content"])
+
     def test_a_job_that_does_not_split_runs_as_one_worker(self):
         server = self.use_server()
         state.mode = "approve"
@@ -210,6 +223,22 @@ class Team(RootTest):
         self.assertEqual(len(server.requests), 4)
         fix_brief = server.requests[3]["body"]["messages"][1]["content"]
         self.assertIn("the verifier checked your work", fix_brief.lower())
+
+    def test_a_read_only_swarm_says_so_before_it_splits_and_skips_the_fix_round(self):
+        server = self.use_server()
+        state.mode = "approve"
+        server.add(200, openai_stream(json.dumps(PLAN)))
+        server.add(200, openai_stream("src/parser.py has no parser; I only read files."))
+        server.add(200, openai_stream("VERDICT: fix @parser — src/parser.py doesn't exist"))
+        prompt = run_team("add a parser")
+        printed = self.out.getvalue()
+        self.assertIn("the workers can only read", printed)
+        self.assertLess(printed.index("the workers can only read"), printed.index("◆ Swarm"))
+        self.assertIn("Nothing sent back", printed)
+        self.assertEqual(len(server.requests), 3)      # split, worker, verifier: no fix lap
+        self.assertFalse(os.path.exists("src/parser.py"))
+        self.assertIn("@parser [report]", prompt)
+        self.assertIn("@verifier [verdict]", prompt)
 
     def test_a_verifier_that_fails_still_leaves_a_report(self):
         server = self.use_server()
