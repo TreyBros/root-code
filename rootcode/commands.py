@@ -278,6 +278,30 @@ def general(ctx, arg):
     switch_pack(ctx, "general")
 
 
+@command("/swarm", "split a task across parallel subagents, then verify it")
+def swarm(ctx, arg):
+    """A coordinator splits the task, workers go at the pieces at once on a shared board, and a verifier
+    runs the tests and sends problems back to whoever wrote the code. The board goes to the model, which
+    reports on it here. Read-only unless auto mode is on, because a background agent can't stop to ask."""
+    task = arg.strip()
+    if not task:
+        print(f"  {DIM}Usage: {RESET}{ACCENT}/swarm{RESET}{DIM} <task>. Root splits it into pieces, hands one to "
+              f"each worker, runs them at the same time, then a verifier checks the result.{RESET}")
+        print(f"  {DIM}A worker can't ask you anything, so in approve and plan mode it can only read. "
+              "/auto lets the workers change files. Every worker is a whole agent: a swarm costs "
+              f"several times one conversation.{RESET}")
+        return
+    from .subagents import run_team
+    try:
+        return run_team(task)
+    except KeyboardInterrupt:
+        spinner.stop()
+        print(f"  {DIM}Cancelled. Nothing is still running.{RESET}")
+    except ApiError as e:
+        spinner.stop()
+        print(f"  {RED}Could not run the swarm: {why(e)}{RESET}")
+
+
 @command("/exit", "quit (also /quit, ctrl+d)")
 def leave(ctx, arg):
     raise Quit

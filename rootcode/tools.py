@@ -179,7 +179,8 @@ def tool_todo(items):
 # ----------------------------------------------------------------------------
 
 def show_call(name, args):
-    label = args.get("command") or args.get("path") or args.get("pattern") or args.get("name") or ""
+    label = (args.get("command") or args.get("path") or args.get("prompt")
+             or args.get("pattern") or args.get("name") or "")
     label = str(label).strip().split("\n")[0]
     room = max(width() - len(title(name)) - 8, 20)
     label = label if len(label) <= room else label[:room - 1] + "…"
@@ -251,6 +252,9 @@ def show_result(name, result):
     elif name == "glob":
         n = 0 if result == "No files matched." else result.count("\n") + 1
         tree([f"Found {n} file{'s' if n != 1 else ''}"])
+    elif name == "task":
+        lines = result.splitlines()
+        tree([(lines[0] if lines else "No report")[:width() - 8]])
     else:
         tree([result.split("\n")[0][:width() - 8]])
 

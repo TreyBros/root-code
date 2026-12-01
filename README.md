@@ -10,7 +10,7 @@ Pure Python, no dependencies, installs as one file. Works with any model, runnin
 
 <a href="#install"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white"></a>
 <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-2ea44f">
-<img alt="About 2.6k lines" src="https://img.shields.io/badge/code-~2.6k%20lines-555">
+<img alt="About 3.1k lines" src="https://img.shields.io/badge/code-~3.1k%20lines-555">
 <a href="https://github.com/TreyBros/root-code/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/TreyBros/root-code/actions/workflows/tests.yml/badge.svg"></a>
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 
@@ -18,7 +18,7 @@ Pure Python, no dependencies, installs as one file. Works with any model, runnin
 
 ---
 
-Root reads your code, runs commands, edits files and checks its own work, all from your terminal. It's about 2,600 lines of Python that use only the standard library, so there's nothing to install beyond Python. It works with **Ollama models on your own machine** and with **Anthropic, OpenAI or OpenRouter** in the cloud, and you can switch between them while it runs.
+Root reads your code, runs commands, edits files and checks its own work, all from your terminal. It's about 3,100 lines of Python that use only the standard library, so there's nothing to install beyond Python. It works with **Ollama models on your own machine** and with **Anthropic, OpenAI or OpenRouter** in the cloud, and you can switch between them while it runs.
 
 The same harness, pointed at a different kind of work, becomes an expert. Type `/finance` and it works like an accountant's setup; `/legal` and it reads contracts. That's the whole idea: **one harness, specialized by one word.**
 
@@ -29,11 +29,12 @@ rootcode
 
 ## Why Root
 
-- 🪶 **Small.** Standard library only, in 16 short files you can read in an afternoon. It installs as a single file, with no `pip install` and no virtualenv.
+- 🪶 **Small.** Standard library only, in 17 short files you can read in an afternoon. It installs as a single file, with no `pip install` and no virtualenv.
 - 🏠 **Local first.** Point it at Ollama, LM Studio or llama.cpp and your code stays on your machine. It's tuned for local models: compact tool output, a nudge when a model stalls, and a switch to turn thinking off for speed.
 - 🔌 **Works with many models.** Anthropic, OpenAI, OpenRouter (hundreds of models), Ollama, or any server that speaks the OpenAI API format.
 - 🧭 **Three modes.** *Plan* explores your code read-only and proposes a plan for you to approve. *Approve* asks before each change. *Auto* just does the work.
 - 💾 **Sessions are saved** to a local SQLite file. Pick up where you left off with `rootcode -c`.
+- 👥 **Subagents and a swarm.** A subagent takes one brief, works in its own context and reports back. `/swarm` puts a team of them on one task at once, then a verifier checks the result.
 - 🧩 **Skills and custom commands.** Drop in `SKILL.md` folders (the same format Claude Code uses) or markdown files that become `/commands`.
 - 💼 **Business modes.** `/finance`, `/marketing`, `/sales`, `/legal`, `/ops`: one harness, five expert setups. A mode swaps the skill set, the commands and a short operating brief. `/pack general` goes back to coding.
 - 🕶️ **Incognito mode.** `/incognito` starts a conversation that never touches the disk. Leaving it wipes the conversation and the screen.
@@ -131,6 +132,7 @@ Type <kbd>/</kbd> to open the command menu. It narrows as you type and suggests 
 | `/incognito` | Private conversation that is never saved; run it again to leave and wipe it |
 | `/compact` | Summarize the conversation to free up context |
 | `/init` | Have Root write a `ROOT.md` with notes on your project for future sessions |
+| `/swarm` | Split a task across parallel subagents on a shared board, then have a verifier check it |
 | `/pack` | List the business modes; `/pack finance` switches to one, `/pack general` goes back |
 | `/skills` | List the skills Root can use in this folder |
 | `/help` · `/exit` | Show help · quit |
@@ -189,6 +191,52 @@ description: review changes before I commit
 ---
 Review $ARGUMENTS for bugs and missing tests. Run the tests. Don't change any files.
 ```
+
+## Subagents and swarms
+
+One conversation is one context window and one pair of hands. Root can get more of both without filling
+that window:
+
+**A subagent** is a second agent with a clean conversation and one brief. The model hands work to it with
+the `task` tool and gets a report back, so a sweep over forty files doesn't put forty files in your
+context. You can ask for one in plain words: *"use a subagent to map the auth module"*.
+
+**A swarm** is several subagents on one task at once:
+
+```sh
+/swarm add a word-count command and document it
+```
+
+1. A **coordinator** reads the task and writes a brief per worker: which files each one owns, what the job
+   is, what done looks like. It does no technical work itself.
+2. The **workers** run at the same time, each with its own conversation. They post their reports to one
+   append-only **board**.
+3. A **verifier** reads the diffs, runs the tests, and sends problems back to the worker that wrote the
+   code — once. Then you get the board, and Root tells you what changed, what's verified and what's still
+   broken.
+
+```
+  ◆ Swarm · 2 workers + verifier · add a word-count command and document it
+      @coder · src/wc.py
+      @docs · docs/wc.md
+      ▸ @coder started
+      ▸ @docs started
+      ✓ @coder · 38s · 7 tools · 1 file changed
+      ✓ @docs · 41s · 4 tools · 1 file changed
+      @verifier · ok, the work checks out
+  ● Swarm done in 61s · 2 reports · 11 tool calls
+```
+
+Four rules keep this honest:
+
+- **A worker never asks.** In approve and plan mode a subagent can only read, so there is nothing to ask
+  about; `/auto` is what lets workers change files. The verifier may always run commands, because running
+  the tests is the point of it.
+- **No nesting.** Subagents don't get the `task` tool, so they can't spawn agents of their own.
+- **One folder, so one collision check.** Workers share your working directory. Briefs give each its own
+  files, and when two workers do change the same file Root says so instead of pretending it didn't happen.
+- **It costs more.** Every agent is a whole agent: a swarm spends quota several times faster than one
+  conversation. `ctrl+c` stops the workers at their next step. Use it when a job really does split.
 
 ## Business modes (packs)
 
@@ -270,8 +318,8 @@ Then pick `qwen-finetune-64k` in `/model`. If step 1 prints a long `TEMPLATE` bl
 
 Root is the simplest loop that works:
 
-1. Send the conversation and a few tools to the model: `bash`, `read`, `write`, `edit`, `glob`, `todo`, and `skill` when there are skills.
-2. Run whatever tools the model asks for and send back the results, including errors, as plain text.
+1. Send the conversation and a few tools to the model: `bash`, `read`, `write`, `edit`, `glob`, `todo`, `task`, and `skill` when there are skills.
+2. Run whatever tools the model asks for and send back the results, including errors, as plain text. A tool can also be a whole other agent: `task` starts a subagent with its own conversation and a brief.
 3. Repeat until the model replies without asking for a tool. That reply is the answer.
 
 Everything else is about making that loop pleasant and reliable:
@@ -323,6 +371,7 @@ rootcode/
   providers.py  Anthropic and OpenAI wire formats, model lists, errors
   modes.py      approve / auto / plan, and which commands only read
   tools.py      the tools the model calls: add one with @tool
+  subagents.py  the task tool, and /swarm: a team of agents on one shared board
   skills.py     SKILL.md folders
   packs.py      business modes: PACK.md folders that swap skills, commands and the brief
   agent.py      the loop

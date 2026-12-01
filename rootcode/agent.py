@@ -7,7 +7,7 @@ import re
 import sys
 import time
 
-from . import packs, skills
+from . import packs, skills, subagents
 from .modes import PLAN_NOTE, set_mode
 from .providers import chat, compact_at, think_level
 from .settings import HOME_DIR, LOG_PATH, state
@@ -31,6 +31,11 @@ def system_prompt():
         "If a tool fails, read the error and try another approach.",
         "Use paths relative to the working directory (for example src/app.py) rather than absolute paths.",
         "For work with more than a few steps, keep a plan with the todo tool and update it as you go.",
+        "When work splits into pieces that don't depend on each other, the task tool runs a subagent: it "
+        "gets one brief, its own context, and returns a report. A subagent can't ask you anything, and in "
+        "approve and plan mode it can only read. For a job that splits across several files or questions at "
+        "once, the user can type /swarm. Each agent is a whole agent, so don't delegate what one step of "
+        "your own would finish.",
         "When finished, reply with a short summary of what you did and what you verified. Be brief. "
         "Your replies are shown in a terminal: use short paragraphs, lists and code blocks, not tables.",
     ]

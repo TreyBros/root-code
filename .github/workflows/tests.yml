@@ -32,3 +32,7 @@ jobs:
           ROOT_HOME="$ROOT_HOME" sh packs/install.sh
           NO_COLOR=1 python -I dist/rootcode.pyz --pack=legal /skills < /dev/null | grep -q contract-review
           NO_COLOR=1 python -I dist/rootcode.pyz /help < /dev/null | grep -q "/pack"
+      - name: The task tool and /swarm are in the built file
+        run: |
+          NO_COLOR=1 python -I dist/rootcode.pyz /swarm < /dev/null | grep -q "splits it into pieces"
+          NO_COLOR=1 python -I dist/rootcode.pyz /help < /dev/null | grep -q "/swarm"

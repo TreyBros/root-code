@@ -17,6 +17,7 @@ skill set and a short operating brief.
 
 The design: a loop the model exits by not calling a tool, a handful of sharp tools,
 errors fed back as text, output kept small, and a summary when the context fills up.
+When a job splits, /swarm runs the pieces at once in subagents and a verifier checks the result.
 
 Where things live:
     settings.py   paths, saved config, flags, and the shared state of a run
@@ -24,6 +25,7 @@ Where things live:
     providers.py  the two wire formats (Anthropic Messages, OpenAI Chat Completions)
     modes.py      approve / auto / plan, and which shell commands only read
     tools.py      the tools the model can call: add one with @tool
+    subagents.py  the task tool and /swarm: a second agent, and a team of them on one board
     skills.py     SKILL.md folders and markdown slash commands
     agent.py      the loop: call the model, run its tools, repeat
     commands.py   the /commands: add one with @command
@@ -34,4 +36,4 @@ Where things live:
     cli.py        startup and the main loop
 """
 
-VERSION = "1.1"
+VERSION = "1.2"
