@@ -4,12 +4,13 @@
 
 # Root
 
-**A small coding agent for your terminal.**<br>
+**A lightweight specialized harness for your terminal.**<br>
+Plain `rootcode` is a general coding harness. Add one word — `/finance`, `/marketing`, `/sales`, `/legal`, `/ops` — and it's a specialist in that business.<br>
 Pure Python, no dependencies, installs as one file. Works with any model, running locally or in the cloud.
 
 <a href="#install"><img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white"></a>
 <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-2ea44f">
-<img alt="About 2.2k lines" src="https://img.shields.io/badge/code-~2.2k%20lines-555">
+<img alt="About 2.6k lines" src="https://img.shields.io/badge/code-~2.6k%20lines-555">
 <a href="https://github.com/TreyBros/root-code/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/TreyBros/root-code/actions/workflows/tests.yml/badge.svg"></a>
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 
@@ -17,7 +18,9 @@ Pure Python, no dependencies, installs as one file. Works with any model, runnin
 
 ---
 
-Root reads your code, runs commands, edits files and checks its own work, all from your terminal. It's about 2,200 lines of Python that use only the standard library, so there's nothing to install beyond Python. It works with **Ollama models on your own machine** and with **Anthropic, OpenAI or OpenRouter** in the cloud, and you can switch between them while it runs.
+Root reads your code, runs commands, edits files and checks its own work, all from your terminal. It's about 2,600 lines of Python that use only the standard library, so there's nothing to install beyond Python. It works with **Ollama models on your own machine** and with **Anthropic, OpenAI or OpenRouter** in the cloud, and you can switch between them while it runs.
+
+The same harness, pointed at a different kind of work, becomes an expert. Type `/finance` and it works like an accountant's setup; `/legal` and it reads contracts. That's the whole idea: **one harness, specialized by one word.**
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/TreyBros/root-code/main/install.sh | sh
@@ -26,12 +29,13 @@ rootcode
 
 ## Why Root
 
-- 🪶 **Small.** Standard library only, in 13 short files you can read in an afternoon. It installs as a single file, with no `pip install` and no virtualenv.
+- 🪶 **Small.** Standard library only, in 16 short files you can read in an afternoon. It installs as a single file, with no `pip install` and no virtualenv.
 - 🏠 **Local first.** Point it at Ollama, LM Studio or llama.cpp and your code stays on your machine. It's tuned for local models: compact tool output, a nudge when a model stalls, and a switch to turn thinking off for speed.
 - 🔌 **Works with many models.** Anthropic, OpenAI, OpenRouter (hundreds of models), Ollama, or any server that speaks the OpenAI API format.
 - 🧭 **Three modes.** *Plan* explores your code read-only and proposes a plan for you to approve. *Approve* asks before each change. *Auto* just does the work.
 - 💾 **Sessions are saved** to a local SQLite file. Pick up where you left off with `rootcode -c`.
 - 🧩 **Skills and custom commands.** Drop in `SKILL.md` folders (the same format Claude Code uses) or markdown files that become `/commands`.
+- 💼 **Business modes.** `/finance`, `/marketing`, `/sales`, `/legal`, `/ops`: one harness, five expert setups. A mode swaps the skill set, the commands and a short operating brief. `/pack general` goes back to coding.
 - 🕶️ **Incognito mode.** `/incognito` starts a conversation that never touches the disk. Leaving it wipes the conversation and the screen.
 
 ## See it work
@@ -127,6 +131,7 @@ Type <kbd>/</kbd> to open the command menu. It narrows as you type and suggests 
 | `/incognito` | Private conversation that is never saved; run it again to leave and wipe it |
 | `/compact` | Summarize the conversation to free up context |
 | `/init` | Have Root write a `ROOT.md` with notes on your project for future sessions |
+| `/pack` | List the business modes; `/pack finance` switches to one, `/pack general` goes back |
 | `/skills` | List the skills Root can use in this folder |
 | `/help` · `/exit` | Show help · quit |
 
@@ -170,6 +175,9 @@ Root looks for skills in these folders. If two skills share a name, the earlier 
 | `.root/skills/`, `.claude/skills/`, `.agents/skills/` | This project |
 | `~/.rootcode/skills/`, `~/.claude/skills/`, `~/.agents/skills/` | Every project |
 
+When a business mode is on, the model sees only this project's skills plus the pack's — the every-project
+folders step aside so the mode stays focused.
+
 ### Custom commands
 
 Any markdown file in `.root/commands/` (this project) or `~/.rootcode/commands/` (every project) becomes a slash command that sends the file to the model. `$ARGUMENTS` is replaced by whatever you type after the command. `.claude/commands/` folders work too.
@@ -182,9 +190,49 @@ description: review changes before I commit
 Review $ARGUMENTS for bugs and missing tests. Run the tests. Don't change any files.
 ```
 
+## Business modes (packs)
+
+One word turns the general coding harness into a specialist. The loop, the tools and the permissions stay
+exactly as they were; a pack swaps the skill set, the `/commands` and a short operating brief for one kind
+of work.
+
+```sh
+rootcode --pack=finance        # start in a mode
+rootcode                       # then:
+/pack                          # list the modes and which one is on
+/pack finance                  # or just /finance
+/pack general                  # back to the general harness, every skill
+```
+
+| Pack | For | Skills |
+|---|---|---|
+| `finance` | running the money | books-keeper (beancount books), ar-ap, runway, unit-economics, peer-benchmark (SEC filings), fx-check |
+| `marketing` | demand and messaging | campaign-roi, funnel-audit, copy-check, list-hygiene, utm-links, positioning |
+| `sales` | closing and renewing | pipeline-forecast, renewals, cold-outreach, win-loss, discovery |
+| `legal` | contracts and obligations | contract-review, privacy-gap, deadlines, counsel-brief |
+| `ops` | the machine that runs | vendor-spend, capacity, postmortem, sop |
+
+Switching changes three things: the skills the model can see (only the pack's, plus this project's), the
+`/commands` available, and a brief at the top of the system prompt. Nothing else — permissions, tools,
+providers and the loop are untouched.
+
+- **Switching starts a fresh conversation, on purpose.** Carrying a coding context into an accounting
+  question is how confident wrong answers happen. The old conversation stays saved: `/resume`.
+- **The mode is remembered.** Quit in `finance` and tomorrow's `rootcode` opens in `finance`.
+- **Packs are data, not forks.** Each is a folder with a `PACK.md` brief, `skills/*/SKILL.md` plus a
+  stdlib-only Python tool, and `commands/*.md`. They install to `~/.rootcode/packs/` and work in
+  Claude Code unchanged. A project can shadow one by putting its own copy in `.root/packs/`.
+
+```sh
+packs/install.sh                 # install all of them
+packs/install.sh finance legal   # or just some
+```
+
+See [`packs/README.md`](packs/README.md) for how to write one.
+
 ## Tips for local models
 
-- **Give the model room.** Ollama's default context window is small. A coding agent needs 32k–64k tokens. To make a 64k version of a model:
+- **Give the model room.** Ollama's default context window is small. Coding needs 32k–64k tokens of room. To make a 64k version of a model:
   ```sh
   printf 'FROM qwen3.6\nPARAMETER num_ctx 65536\n' > Modelfile
   ollama create qwen3.6-64k -f Modelfile
@@ -240,6 +288,7 @@ Everything else is about making that loop pleasant and reliable:
 | `history.jsonl` | Your prompt history, for ↑ |
 | `log.jsonl` | Timing for each model call |
 | `skills/`, `commands/` | Your own skills and commands, for every project |
+| `packs/` | The business modes (`/pack finance`, `/legal`, …) |
 | `rootcode.pyz` | Root itself |
 
 <details>
@@ -253,6 +302,7 @@ Environment variables and flags override the saved settings.
 | `ROOTCODE_MODEL` | `--model=…` | Model |
 | `ROOTCODE_THINK` | `--think=…` | Thinking level |
 | | `--plan` `--auto` | Starting mode |
+| | `--pack=finance` | Start in a business mode |
 | | `-c` / `--continue`, `--resume`, `--incognito` | Sessions |
 | `ROOTCODE_BASE_URL` | | Send requests to a different address (for a proxy or gateway) |
 | `ROOTCODE_COMPACT_TOKENS` | | Context size that triggers a summary (default 140k for cloud models, 48k for Ollama, 24k for other local servers) |
@@ -274,6 +324,7 @@ rootcode/
   modes.py      approve / auto / plan, and which commands only read
   tools.py      the tools the model calls: add one with @tool
   skills.py     SKILL.md folders
+  packs.py      business modes: PACK.md folders that swap skills, commands and the brief
   agent.py      the loop
   commands.py   /commands: add one with @command
   connect.py    /model
@@ -297,6 +348,7 @@ Add `asks=True` if approve mode should ask before it runs, and `edits=True` if i
 ```sh
 python3 -m rootcode       # run from the source
 python3 -m unittest       # the tests: a fake model server, no network or API keys needed
+packs/install.sh          # the business modes, into ~/.rootcode/packs
 python3 build.py          # build dist/rootcode.pyz
 ```
 

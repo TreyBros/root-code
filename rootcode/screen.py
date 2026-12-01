@@ -2,7 +2,7 @@
 
 import os
 
-from . import VERSION
+from . import VERSION, packs
 from .modes import LOOK
 from .providers import PROVIDERS, compact_at, think_level
 from .settings import state
@@ -17,7 +17,15 @@ def banner():
             print(f"  {fg(shade)}{row}{RESET}")
     else:
         print(f"  {BOLD}{ACCENT}ROOT{RESET}")
-    print(f"  {DIM}lightweight coding agent · v{VERSION}{RESET}\n")
+    pack = packs.active()
+    if pack:
+        head, tail = f"{pack.title.upper()} · ", pack.description or f"{pack.name} mode"
+    else:
+        head, tail = "lightweight specialized harness · ", "v" + VERSION
+    room = max(width() - len(head) - 8, 12)
+    if len(tail) > room:
+        tail = tail[:room - 1].rsplit(" ", 1)[0] + "…"
+    print(f"  {DIM}{head}{tail}{RESET}\n")
     print(f"  {GREY}model{RESET}  {BOLD}{state.model or '(none)'}{RESET} {DIM}via {PROVIDERS[state.provider]['label']}{RESET}")
     print(f"  {GREY}cwd{RESET}    {tidy_path(os.getcwd())}")
     colour, label, about = LOOK[state.mode]
@@ -32,7 +40,8 @@ def rule_text(note=""):
     pct = min(99, int(100 * state.usage / max(compact_at(), 1)))
     colour, label, _ = LOOK[state.mode]
     w = min(width(), 120) - 1           # one column spare: a full-width line can wrap in some terminals
-    extra = f" · {state.provider}" + (f" · {pct}% context" if pct >= 1 else "") \
+    extra = (f" · {state.pack}" if state.pack else "") + f" · {state.provider}" \
+        + (f" · {pct}% context" if pct >= 1 else "") \
         + (f" · think {think_level()}" if think_level() != "default" else "")
     model = state.model.split("/")[-1] if len(state.model) > 24 else state.model   # hf.co/org/name:tag → name:tag
     room = max(w - len(label) - len(extra) - 12, 8)

@@ -6,7 +6,9 @@ import sys
 
 from . import VERSION
 
-HOME_DIR = os.path.expanduser("~/.rootcode")
+# ROOT_HOME is where skills, packs, config, sessions and logs live: ~/.rootcode
+# by default. A launcher or a test can point it elsewhere to get a clean install.
+HOME_DIR = os.path.expanduser(os.environ.get("ROOT_HOME") or "~/.rootcode")
 CONFIG_PATH = os.path.join(HOME_DIR, "config.json")
 HISTORY_PATH = os.path.join(HOME_DIR, "history.jsonl")
 DB_PATH = os.path.join(HOME_DIR, "sessions.db")
@@ -25,6 +27,7 @@ class State:
         self.model = ""
         self.key = None                 # the API key in use
         self.mode = "approve"           # approve, auto or plan
+        self.pack = None                # the active business pack (finance, legal, ...) or None for general
         self.incognito = False          # nothing written to disk: no session, no prompt history, no log
         self.usage = 0                  # tokens in context after the last model call
         self.todos = []                 # the model's plan, from the todo tool
@@ -57,8 +60,29 @@ def save_config():
 
 
 def flag(name):
-    """The value of --name=value on the command line, or None."""
-    for arg in sys.argv[1:]:
+    """The value of --name=value (or --name value) on the command line, or None."""
+    args = sys.argv[1:]
+    for i, arg in enumerate(args):
         if arg.startswith(f"--{name}="):
             return arg.split("=", 1)[1]
+        if arg == f"--{name}" and i + 1 < len(args) and not args[i + 1].startswith("-"):
+            return args[i + 1]
     return None
+
+
+VALUE_FLAGS = ("--provider", "--model", "--think", "--pack")
+
+
+def task_args(argv):
+    """The prompt words on the command line: no flags, no -c/-p, no value belonging to a flag."""
+    words, skip = [], False
+    for i, arg in enumerate(argv[1:]):
+        if skip:
+            skip = False
+            continue
+        if arg.startswith("--"):
+            skip = arg in VALUE_FLAGS          # `--pack finance`: finance is the flag's value, not a prompt
+            continue
+        if arg not in ("-c", "-p"):
+            words.append(arg)
+    return words

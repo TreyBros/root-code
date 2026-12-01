@@ -26,3 +26,9 @@ jobs:
         run: |
           python build.py
           NO_COLOR=1 python -I dist/rootcode.pyz /help < /dev/null
+      - name: Install the packs and switch into one
+        run: |
+          export ROOT_HOME="$(mktemp -d)"
+          ROOT_HOME="$ROOT_HOME" sh packs/install.sh
+          NO_COLOR=1 python -I dist/rootcode.pyz --pack=legal /skills < /dev/null | grep -q contract-review
+          NO_COLOR=1 python -I dist/rootcode.pyz /help < /dev/null | grep -q "/pack"

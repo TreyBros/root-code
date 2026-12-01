@@ -6,13 +6,16 @@ it's done, or a string to send to the model as the next prompt (that's how /init
 You don't need Python to add one: a markdown file in .root/commands/ (this project) or
 ~/.rootcode/commands/ (everywhere) becomes a command that sends the file as a prompt. `$ARGUMENTS` in
 the file is replaced by what you type after the command. .claude/commands/ folders work too.
+
+A pack (finance, legal, ...) brings its own commands/ folder and its own `/name` alias. Switching
+packs reloads this registry, so `refresh()` is the thing to call after any change to what's installed.
 """
 
 import os
 import sys
 import time
 
-from . import skills
+from . import packs, skills
 from .agent import compact as summarize
 from .connect import choose_model
 from .modes import LOOK, next_mode, set_mode
@@ -22,7 +25,8 @@ from .sessions import pick_session
 from .settings import CONFIG, HOME_DIR, save_config, state
 from .ui import ACCENT, DIM, PURPLE, RED, RESET, TTY, spinner, tidy_path
 
-COMMAND_DIRS = (".root/commands", ".claude/commands", os.path.join(HOME_DIR, "commands"), "~/.claude/commands")
+PROJECT_COMMAND_DIRS = (".root/commands", ".claude/commands")
+USER_COMMAND_DIRS = (os.path.join(HOME_DIR, "commands"), "~/.claude/commands")
 INIT_PROMPT = ("Look through this project and write a ROOT.md file at its root, for future coding sessions: what the "
                "project is, how to install, build, run and test it, where the important code lives, and conventions "
                "to follow. Keep it under 80 lines and only include what you verified. If ROOT.md exists, improve it.")
@@ -205,7 +209,73 @@ def list_skills(ctx, arg):
     for s in found:
         where = tidy_path(os.path.dirname(os.path.dirname(s.path)))
         print(f"  {ACCENT}{s.name:<{pad}}{RESET} {DIM}{s.description[:80]} · {where}{RESET}")
-    print(f"  {DIM}The model loads a skill when a task matches it; you can also just ask it to use one.{RESET}")
+    pack = packs.active()
+    if pack:
+        print(f"  {DIM}{pack.title}: this pack's skills and this project's only. "
+              f"/pack general brings back the rest.{RESET}")
+    else:
+        print(f"  {DIM}The model loads a skill when a task matches it; you can also just ask it to use one.{RESET}")
+
+
+def short(text, width):
+    """Cut on a word boundary, with an ellipsis, for menus and the banner."""
+    text = (text or "").strip()
+    if len(text) <= width:
+        return text
+    cut = text[:width - 1].rsplit(" ", 1)[0]
+    return (cut or text[:width - 1]).rstrip(",;:") + "…"
+
+
+def show_packs():
+    found = packs.find()
+    if not found:
+        print(f"  {DIM}No packs installed. A pack is a folder with a PACK.md in ~/.rootcode/packs/ "
+              f"(or .root/packs/ in a project): skills/, commands/ and a short brief.{RESET}")
+        return
+    pad = max(len(p.name) for p in found)
+    for p in found:
+        mark = f"{ACCENT}◆{RESET}" if p.name == state.pack else f"{DIM}◇{RESET}"
+        print(f"  {mark} {ACCENT}{p.name:<{pad}}{RESET} {DIM}{short(p.description, 72)}{RESET}")
+    now = f"in {state.pack} mode" if state.pack else "in general mode: every skill"
+    print(f"  {DIM}Now {now}. /pack <name> switches; /pack general goes back to the general harness.{RESET}")
+
+
+def switch_pack(ctx, name):
+    """Switch business mode and start a fresh conversation: carrying a coding context into an accounting
+    question is how confident wrong answers happen. The old conversation stays saved for /resume."""
+    before = state.pack
+    pack, message = packs.switch(name)
+    if pack is None and (name or "").strip().lower() not in packs.OFF:
+        print(f"  {RED}{message}{RESET}")
+        return
+    refresh()
+    ctx.new_conversation()
+    if pack is None:
+        print(f"  {DIM}✻ {message}{RESET}")
+        return
+    print(f"\n  {ACCENT}◆ {pack.title}{RESET} {DIM}· {pack.description}{RESET}")
+    print(f"  {DIM}{len(skills.find())} skills · {len(MARKDOWN)} commands · new conversation "
+          f"(the last one is saved, /resume brings it back){RESET}")
+    if before == pack.name:
+        print(f"  {DIM}Already in {pack.name} mode: a new conversation, same tools.{RESET}")
+
+
+@command("/pack", "switch business mode: /pack finance · /pack general to leave",
+         args={"general": "back to the general harness"})
+def pack_mode(ctx, arg):
+    want = (arg.split() or [""])[0]
+    if not want:
+        show_packs()
+        return
+    switch_pack(ctx, want)
+
+
+@command("/general", "leave the business mode: back to the general harness")
+def general(ctx, arg):
+    if not state.pack:
+        print(f"  {DIM}Already in general mode.{RESET}")
+        return
+    switch_pack(ctx, "general")
 
 
 @command("/exit", "quit (also /quit, ctrl+d)")
@@ -232,10 +302,28 @@ def markdown_command(path):
     return run_file
 
 
+def command_dirs():
+    """Where commands come from. In a pack its own commands/ folder, plus this project's; Root's user
+    commands stay out of the way so a mode only offers what belongs to it."""
+    local = [os.path.abspath(d) for d in PROJECT_COMMAND_DIRS]
+    pack = packs.active()
+    if pack:
+        return local + [packs.commands_dir(pack)]
+    return local + [os.path.expanduser(d) for d in USER_COMMAND_DIRS]
+
+
+MARKDOWN = {}                           # the commands that came from a .md file, so a reload can drop them
+ALIASES = {}                            # the /finance, /legal, ... aliases that came from a pack
+
+
 def load_markdown_commands():
-    """Register every commands/*.md file Root can see. Built-in commands and earlier folders win."""
-    for folder in COMMAND_DIRS:
-        folder = os.path.expanduser(folder)
+    """Register every commands/*.md file Root can see. Safe to run again: what is gone stops existing.
+    Built-in commands and earlier folders win."""
+    for name, cmd in list(MARKDOWN.items()):
+        if COMMANDS.get(name) is cmd:
+            del COMMANDS[name]
+    MARKDOWN.clear()
+    for folder in command_dirs():
         if not os.path.isdir(folder):
             continue
         for entry in sorted(os.listdir(folder)):
@@ -249,4 +337,28 @@ def load_markdown_commands():
             except OSError:
                 continue
             about = meta.get("description") or (body.strip().split("\n")[0].lstrip("# ")[:70] or "custom command")
-            COMMANDS[name] = Command(name, about, markdown_command(path), hidden=False)
+            COMMANDS[name] = MARKDOWN[name] = Command(name, about, markdown_command(path), hidden=False)
+
+
+def load_pack_commands():
+    """One `/packname` alias per installed pack, so `/finance` and `/legal` just work."""
+    for name, cmd in list(ALIASES.items()):
+        if COMMANDS.get(name) is cmd:
+            del COMMANDS[name]
+    ALIASES.clear()
+    found = packs.find()
+    for pack in found:
+        name = "/" + pack.name
+        if name in COMMANDS:
+            continue
+        COMMANDS[name] = ALIASES[name] = Command(
+            name, short(pack.description, 68) or f"{pack.title} mode",
+            lambda ctx, arg, name=pack.name: switch_pack(ctx, name))
+    if "/pack" in COMMANDS:
+        COMMANDS["/pack"].args = {p.name: p.description[:60] for p in found}
+
+
+def refresh():
+    """Re-read what's installed: markdown commands and pack aliases. Called at startup and on a switch."""
+    load_markdown_commands()
+    load_pack_commands()

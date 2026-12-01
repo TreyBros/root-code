@@ -36,6 +36,10 @@ chmod +x "$BIN/rootcode"
 
 echo ""
 echo "  ✓ Root $(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import rootcode; print(rootcode.VERSION)' "$DIR/rootcode.pyz") is installed."
+
+if [ -d "$SRC/packs" ]; then                       # business modes: /pack finance, /legal, /ops ...
+    ROOT_HOME="$DIR" sh "$SRC/packs/install.sh" | sed 's/^/  /'
+fi
 case ":$PATH:" in
     *":$BIN:"*) echo "  Run it from any project folder:  rootcode" ;;
     *)  echo "  Add ~/.local/bin to your PATH first, then open a new terminal:"

@@ -1,0 +1,45 @@
+;; Sample books for a small consulting company — demo/test data for the books-keeper skill.
+2024-01-01 open Assets:Bank:Business-Checking
+2024-01-01 open Assets:Accounts-Receivable
+2024-01-01 open Liabilities:Credit-Card:Amex-Business
+2024-01-01 open Equity:Opening-Balances
+2024-01-01 open Income:Consulting
+2024-01-01 open Income:Software-Licenses
+2024-01-01 open Expenses:Software:Cloud
+2024-01-01 open Expenses:Payroll:Salary
+2024-01-01 open Expenses:Office:Rent
+2024-01-01 open Expenses:Marketing:Ads
+
+2024-01-02 * "Owner" "Initial funding"
+  Assets:Bank:Business-Checking    25000.00 USD
+  Equity:Opening-Balances         -25000.00 USD
+
+2024-01-05 * "Acme Corp" "Invoice 101 — January retainer"
+  Assets:Accounts-Receivable       8000.00 USD
+  Income:Consulting               -8000.00 USD
+
+2024-01-20 * "Acme Corp" "Payment for invoice 101"
+  Assets:Bank:Business-Checking     8000.00 USD
+  Assets:Accounts-Receivable       -8000.00 USD
+
+2024-01-31 * "Landlord" "January office rent"
+  Assets:Bank:Business-Checking    -2200.00 USD
+  Expenses:Office:Rent              2200.00 USD
+
+2024-02-01 * "Figma" "Annual seats"
+  Liabilities:Credit-Card:Amex-Business  -180.00 USD
+  Expenses:Software:Cloud                 180.00 USD
+
+2024-02-15 * "Globex" "Invoice 102 — February retainer"
+  Assets:Accounts-Receivable       6500.00 USD
+  Income:Consulting               -6500.00 USD
+
+2024-02-28 * "Payroll" "February salaries"
+  Assets:Bank:Business-Checking   -12000.00 USD
+  Expenses:Payroll:Salary          12000.00 USD
+
+2024-03-10 * "Google Ads" "Q1 campaign"
+  Assets:Bank:Business-Checking    -1500.00 USD
+  Expenses:Marketing:Ads            1500.00 USD
+
+2024-03-31 balance Assets:Bank:Business-Checking  17300.00 USD

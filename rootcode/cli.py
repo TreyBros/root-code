@@ -3,7 +3,7 @@
 import os
 import sys
 
-from . import commands, providers
+from . import commands, packs, providers
 from .agent import run_turn, stopped, trim_log
 from .connect import choose_model
 from .editor import Keys, Prompt
@@ -11,7 +11,7 @@ from .modes import PLAN_NOTE
 from .providers import PROVIDERS, ApiError, list_models, why
 from .screen import banner
 from .sessions import Sessions, pick_session
-from .settings import CONFIG_PATH, flag, state
+from .settings import CONFIG, CONFIG_PATH, flag, state, task_args
 from .ui import ACCENT, DIM, RED, RESET, spinner
 
 
@@ -19,6 +19,12 @@ def read_flags():
     state.incognito = "--incognito" in sys.argv
     state.mode = ("plan" if "--plan" in sys.argv
                   else "auto" if "--auto" in sys.argv or "--yolo" in sys.argv else "approve")
+    wanted = flag("pack") or CONFIG.get("pack")           # a mode outlives the session
+    if wanted:
+        pack, message = packs.switch(wanted, persist=False)
+        if not pack:
+            CONFIG["pack"], state.pack = None, None
+            print(f"  {DIM}{message}{RESET}")
     providers.setup()
     if not state.model and state.provider == "ollama":     # no model chosen yet: use the first one installed
         try:
@@ -55,8 +61,8 @@ def turn(messages, prompt):
 
 def main():
     read_flags()
-    commands.load_markdown_commands()
-    task = " ".join(a for a in sys.argv[1:] if not a.startswith("--") and a != "-c")
+    commands.refresh()
+    task = " ".join(task_args(sys.argv))
     messages, sessions, line = [], Sessions(), Prompt()
     ctx = commands.Context(messages, sessions, line)
     state.keys = Keys(line)

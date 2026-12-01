@@ -7,7 +7,7 @@ import re
 import sys
 import time
 
-from . import skills
+from . import packs, skills
 from .modes import PLAN_NOTE, set_mode
 from .providers import chat, compact_at, think_level
 from .settings import HOME_DIR, LOG_PATH, state
@@ -19,8 +19,10 @@ PROJECT_NOTES = ("ROOT.md", "AGENTS.md", "CLAUDE.md")     # first one found wins
 
 def system_prompt():
     """Describe the environment and what "done" means. Nothing else."""
+    pack = packs.active()
     parts = [
-        "You are Root, a coding agent working in the user's terminal.",
+        (f"You are Root, in {pack.title} mode, working in the user's terminal." if pack
+         else "You are Root, a general coding harness working in the user's terminal."),
         f"Working directory: {os.getcwd()}\nPlatform: {sys.platform}\nDate: {time.strftime('%Y-%m-%d')}",
         "Keep working until the task is fully done. Do not stop to ask whether to continue; "
         "ask only when you are blocked on a decision that is the user's to make.",
@@ -32,9 +34,9 @@ def system_prompt():
         "When finished, reply with a short summary of what you did and what you verified. Be brief. "
         "Your replies are shown in a terminal: use short paragraphs, lists and code blocks, not tables.",
     ]
-    section = skills.prompt_section()
-    if section:
-        parts.append(section)
+    for section in (packs.prompt_section(), skills.prompt_section()):
+        if section:
+            parts.append(section)
     for name in PROJECT_NOTES:
         if os.path.isfile(name):
             with open(name, encoding="utf-8", errors="replace") as f:

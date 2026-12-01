@@ -52,7 +52,14 @@ _cache = {}
 
 
 def folders():
-    return [os.path.abspath(d) for d in PROJECT_DIRS] + [os.path.expanduser(d) for d in USER_DIRS]
+    """Where skills are looked for. In a pack only that pack's skills (plus this project's) are visible:
+    a sales mode that also lists forty finance skills is worse at both."""
+    from . import packs              # a function-level import: packs imports this module for frontmatter
+    local = [os.path.abspath(d) for d in PROJECT_DIRS]
+    pack = packs.active()
+    if pack:
+        return local + [packs.skills_dir(pack)]
+    return local + [os.path.expanduser(d) for d in USER_DIRS]
 
 
 def find():

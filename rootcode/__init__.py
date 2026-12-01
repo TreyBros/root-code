@@ -1,5 +1,9 @@
 """
-Root: a lightweight terminal coding agent. Python 3.9+, no dependencies.
+Root: a lightweight terminal harness that specializes on one word. Python 3.9+, no dependencies.
+
+Plain `rootcode` is a general coding harness. `rootcode` + a pack (`/finance`, `/marketing`,
+`/sales`, `/legal`, `/ops`) is a specialist in that business: same loop, same tools, a curated
+skill set and a short operating brief.
 
     rootcode                       interactive; asks before running commands or changing files
     rootcode "fix the failing tests"   one task, then exit
